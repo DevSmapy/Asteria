@@ -1,0 +1,12 @@
+.git
+.venv
+__pycache__
+.pytest_cache
+.ruff_cache
+.mypy_cache
+output
+models/*
+!models/.gitkeep
+*.pyc
+.DS_Store
+.cursor
