@@ -1,0 +1,36 @@
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    volumes:
+      - .:/workspace
+      - asteria-venv:/workspace/.venv
+      - asteria-uv-cache:/root/.cache/uv
+      - asteria-models:/workspace/models
+    working_dir: /workspace
+    environment:
+      - ASTERIA_CONFIG=/workspace/config/default.yaml
+      - HF_HOME=/workspace/models
+    stdin_open: true
+    tty: true
+    command: ["bash"]
+
+  test:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    volumes:
+      - .:/workspace
+      - asteria-venv:/workspace/.venv
+      - asteria-uv-cache:/root/.cache/uv
+      - asteria-models:/workspace/models
+    working_dir: /workspace
+    environment:
+      - HF_HOME=/workspace/models
+    command: ["bash", "-lc", "uv sync --all-extras --group dev && ruff check src tests && pytest -q"]
+
+volumes:
+  asteria-venv:
+  asteria-uv-cache:
+  asteria-models:
