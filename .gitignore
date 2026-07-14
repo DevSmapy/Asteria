@@ -39,6 +39,6 @@ models/*
 !.env.example
 
 # Runtime outputs
-output/
+/output/
 *.log
 .cache/
