@@ -1,0 +1,34 @@
+stt:
+  provider: mock
+  model: tiny
+  device: cpu
+  language: en
+
+translation:
+  enabled: false
+
+summary:
+  enabled: false
+
+highlight:
+  enabled: false
+
+input:
+  type: file
+  path: tests/fixtures/sample.wav
+  chunk_ms: 500
+
+outputs:
+  - type: console
+    enabled: true
+  - type: json
+    enabled: true
+    path: output/test-transcript.jsonl
+
+api:
+  enabled: false
+
+text:
+  punctuation: true
+  timestamps: true
+  json_output: true

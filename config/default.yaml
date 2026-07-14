@@ -1,0 +1,38 @@
+stt:
+  provider: faster-whisper
+  model: tiny
+  device: cpu
+  language: en
+  compute_type: int8
+
+translation:
+  enabled: false
+  provider: echo
+  target_language: ko
+
+summary:
+  enabled: false
+  provider: echo
+
+highlight:
+  enabled: false
+  provider: echo
+
+input:
+  type: file
+  path: tests/fixtures/sample.wav
+  chunk_ms: 1000
+
+outputs:
+  - type: console
+    enabled: true
+
+api:
+  enabled: false
+  host: 0.0.0.0
+  port: 8000
+
+text:
+  punctuation: false
+  timestamps: true
+  json_output: false
