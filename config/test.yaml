@@ -31,4 +31,3 @@ api:
 text:
   punctuation: true
   timestamps: true
-  json_output: true

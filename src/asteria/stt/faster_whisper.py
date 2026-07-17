@@ -23,12 +23,14 @@ class FasterWhisperProvider:
         device: str = "cpu",
         compute_type: str = "int8",
         language: str | None = "en",
+        vad_filter: bool = False,
     ) -> None:
         self.bus = bus
         self.model_size = model
         self.device = device
         self.compute_type = compute_type
         self.language = language
+        self.vad_filter = vad_filter
         self._model: Any = None
         self._started = False
         self._offset_ms = 0
@@ -62,6 +64,13 @@ class FasterWhisperProvider:
     def _transcribe_sync(self, audio: AudioCaptured) -> list[Transcribed]:
         import numpy as np
 
+        if audio.sample_rate != 16_000:
+            logger.warning(
+                "Audio sample_rate=%s; Faster-Whisper expects 16 kHz. "
+                "Resample your source or quality may suffer.",
+                audio.sample_rate,
+            )
+
         pcm = np.frombuffer(audio.pcm_s16le, dtype=np.int16).astype(np.float32) / 32768.0
         if audio.channels > 1:
             pcm = pcm.reshape(-1, audio.channels).mean(axis=1)
@@ -69,7 +78,7 @@ class FasterWhisperProvider:
         segments, _info = self._model.transcribe(
             pcm,
             language=self.language,
-            vad_filter=True,
+            vad_filter=self.vad_filter,
         )
         results: list[Transcribed] = []
         base = self._offset_ms
@@ -97,5 +106,13 @@ class FasterWhisperProvider:
         return results
 
     async def _on_audio(self, event: AudioCaptured) -> None:
-        for result in await self.transcribe(event):
+        results = await self.transcribe(event)
+        if not results:
+            logger.info(
+                "No transcript for %.1fs chunk from %s (silence or unclear speech)",
+                len(event.pcm_s16le) / (2 * max(event.sample_rate, 1) * max(event.channels, 1)),
+                event.source,
+            )
+            return
+        for result in results:
             await self.bus.publish(result)

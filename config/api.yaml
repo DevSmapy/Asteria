@@ -1,3 +1,6 @@
+# Live demo: mock STT + API for Chrome popup / WS clients.
+# File finishes processing; process stays up while api.enabled is true (Ctrl+C).
+# For real Whisper on CPU, set provider/model/device like config/default.yaml.
 stt:
   provider: mock
   language: en
@@ -10,6 +13,9 @@ input:
 outputs:
   - type: console
     enabled: true
+  - type: obs
+    enabled: true
+    path: output/obs_text.txt
 
 api:
   enabled: true

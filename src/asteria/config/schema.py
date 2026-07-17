@@ -13,6 +13,8 @@ class STTConfig(BaseModel):
     device: str = "cpu"
     language: str | None = "en"
     compute_type: str = "int8"
+    # Streaming/mic chunks: keep false. Silero VAD often wipes short live chunks.
+    vad_filter: bool = False
 
 
 class TranslationConfig(BaseModel):
@@ -36,6 +38,9 @@ class InputConfig(BaseModel):
     path: str | None = None
     device: int | str | None = None
     chunk_ms: int = 1000
+    # Menu filter when device=ask. "mme" avoids duplicate DS/WASAPI/WDM entries.
+    # DirectSound/WASAPI usually work too; use "all" to list every openable API.
+    host_api: Literal["mme", "all"] = "mme"
 
 
 class OutputConfig(BaseModel):
@@ -54,7 +59,6 @@ class APIConfig(BaseModel):
 class TextProcessingConfig(BaseModel):
     punctuation: bool = False
     timestamps: bool = True
-    json_output: bool = False
 
 
 class AsteriaConfig(BaseModel):
