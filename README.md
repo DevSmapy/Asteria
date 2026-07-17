@@ -4,19 +4,21 @@
 
 Asteria is a plugin-driven realtime engine: audio comes in through input adapters,
 flows through an event bus, and fans out to STT, translation, LLM, and output
-plugins (console, OBS, WebSocket, browser overlay, and more).
+plugins (console, OBS file bridge, WebSocket, Chrome popup, and more).
 
 ## Principles
 
 - **Core knows nothing** about Whisper, OBS, or HTTP — only events and interfaces
 - **Everything is a plugin** (input / output / AI) or a **provider** (STT / translation / LLM)
 - Asyncio event bus, YAML config, Docker-first development
+- **CPU-first STT** for MVP (`faster-whisper` + `tiny` / `int8`)
 
 ## Quick start
 
 ```bash
 docker compose run --rm test
-docker compose run --rm dev asteria --help
+docker compose run --rm dev bash -c "uv sync --all-extras --group dev && uv run asteria --help"
+docker compose run --rm dev bash -c "uv sync --all-extras --group dev && uv run asteria run --config config/default.yaml"
 ```
 
 Full setup guide: [docs/development/getting-started.md](docs/development/getting-started.md)

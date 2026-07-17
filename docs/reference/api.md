@@ -6,9 +6,11 @@ Enabled when `api.enabled: true`.
 |--------|------|-------------|
 | GET | `/health` | Liveness |
 | GET | `/latest` | Last caption text |
-| POST | `/transcribe` | Stub accept |
-| POST | `/translate` | Echo-style translate |
-| POST | `/summarize` | Echo-style summary |
+| POST | `/transcribe` | **MVP stub** — accepts body, ignored; use `/live` |
+| POST | `/translate` | **MVP stub** — echo-style |
+| POST | `/summarize` | **MVP stub** — echo-style |
 | WS | `/live` | JSON events: `sentence`, `translated`, `summary`, `highlight` |
 
 Default bind: `0.0.0.0:8000`.
+
+When the API is enabled, batch file input keeps the process alive after EOF so clients can remain connected. Stop with Ctrl+C.

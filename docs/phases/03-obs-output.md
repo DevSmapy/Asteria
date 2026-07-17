@@ -8,7 +8,9 @@
 ## Goals
 
 - `OBSOutputPlugin` subscribed to `SentenceCompleted`
-- Tries OBS WebSocket; falls back to `output/obs_text.txt` for “Read from file” sources
+- Writes `output/obs_text.txt` (or configured `path`) for OBS Text “Read from file”
+
+**MVP note:** Full obs-websocket is out of scope. File bridge is the only supported path.
 
 ## Config
 
@@ -16,12 +18,12 @@
 outputs:
   - type: obs
     enabled: true
-    url: ws://127.0.0.1:4455
+    path: output/obs_text.txt
 ```
 
 ## Verify
 
 ```bash
-docker compose run --rm dev asteria run --config config/test.yaml
-# with obs enabled in a custom config; check output/obs_text.txt
+docker compose run --rm dev asteria run --config config/api.yaml
+# check output/obs_text.txt; point OBS Text (GDI+) → Read from file
 ```
