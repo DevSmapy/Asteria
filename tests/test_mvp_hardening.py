@@ -94,6 +94,63 @@ async def test_microphone_queue_decouples_capture_from_publish(
     assert published[0].sample_rate == 16_000
 
 
+@pytest.mark.asyncio
+async def test_microphone_stop_unblocks_when_queue_is_full(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """stop() must deliver a sentinel even if the audio queue is saturated."""
+
+    class FakeSD:
+        @staticmethod
+        def query_devices(device=None):
+            info = {
+                "name": "Fake Mic",
+                "max_input_channels": 1,
+                "default_samplerate": 16_000,
+                "hostapi": 0,
+            }
+            if device is None:
+                return [info]
+            return info
+
+        @staticmethod
+        def query_hostapis(index=0):
+            return {"name": "MME"}
+
+        @staticmethod
+        def rec(frames, samplerate=16000, channels=1, dtype="int16", device=None):
+            return np.zeros((frames, channels), dtype=np.int16)
+
+        @staticmethod
+        def wait() -> None:
+            return None
+
+    bus = EventBus()
+    hold = asyncio.Event()
+
+    async def slow_handler(event: AudioCaptured) -> None:
+        await hold.wait()
+
+    bus.subscribe(AudioCaptured, slow_handler)
+    monkeypatch.setitem(sys.modules, "sounddevice", FakeSD)
+
+    plugin = MicrophoneInputPlugin(bus, chunk_ms=50, queue_size=2, device=0)
+    await plugin.start()
+
+    # Fill the queue while the consumer is blocked inside publish.
+    for _ in range(40):
+        assert plugin._queue is not None
+        if plugin._queue.full():
+            break
+        await asyncio.sleep(0.02)
+    assert plugin._queue is not None and plugin._queue.full()
+
+    stop_task = asyncio.create_task(plugin.stop())
+    await asyncio.sleep(0.05)
+    hold.set()
+    await asyncio.wait_for(stop_task, timeout=2.0)
+
+
 def test_prompt_defaults_to_mme_only(monkeypatch: pytest.MonkeyPatch) -> None:
     from asteria.plugins.input import devices as devices_mod
 

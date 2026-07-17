@@ -84,24 +84,41 @@ class MicrophoneInputPlugin:
 
     async def stop(self) -> None:
         self._stop.set()
-        if self._queue is not None:
+        await self._signal_consumer_stop()
+        for task in (self._recorder, self._consumer):
+            if not task:
+                continue
+            try:
+                await asyncio.wait_for(task, timeout=5.0)
+            except TimeoutError:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+            except asyncio.CancelledError:
+                pass
+        self._recorder = None
+        self._consumer = None
+        self._queue = None
+
+    async def _signal_consumer_stop(self) -> None:
+        """Enqueue the None sentinel, dropping queued audio if needed.
+
+        A single drop+retry can still lose the race with the recorder and leave
+        the consumer blocked forever on ``queue.get()``.
+        """
+        if self._queue is None:
+            return
+        while True:
             try:
                 self._queue.put_nowait(None)
+                return
             except asyncio.QueueFull:
                 try:
                     _ = self._queue.get_nowait()
                 except asyncio.QueueEmpty:
-                    pass
-                try:
-                    self._queue.put_nowait(None)
-                except asyncio.QueueFull:
-                    pass
-        for task in (self._recorder, self._consumer):
-            if task:
-                await task
-        self._recorder = None
-        self._consumer = None
-        self._queue = None
+                    await asyncio.sleep(0)
 
     async def _record(self) -> None:
         assert self._queue is not None
