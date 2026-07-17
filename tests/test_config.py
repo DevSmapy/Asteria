@@ -10,7 +10,17 @@ from asteria.config import load_config
 def test_load_default_config() -> None:
     config = load_config("config/default.yaml")
     assert config.stt.provider == "faster-whisper"
+    assert config.stt.device == "cpu"
+    assert config.stt.compute_type == "int8"
     assert config.outputs[0].type == "console"
+
+
+def test_load_demo_live_config() -> None:
+    config = load_config("config/demo-live.yaml")
+    assert config.input.type == "microphone"
+    assert config.input.device == "ask"
+    assert config.api.enabled is True
+    assert config.stt.device == "cpu"
 
 
 def test_load_test_config() -> None:
