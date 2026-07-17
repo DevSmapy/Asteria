@@ -25,9 +25,18 @@
 ```bash
 docker compose build
 docker compose run --rm test
-docker compose run --rm dev asteria run --config config/test.yaml
-docker compose run --rm dev asteria run --config config/default.yaml
+docker compose run --rm dev bash -c "uv sync --all-extras --group dev && uv run asteria run --config config/test.yaml"
+docker compose run --rm dev bash -c "uv sync --all-extras --group dev && uv run asteria run --config config/default.yaml"
 ```
+
+The `dev` service publishes host port **8000** for API demos:
+
+```bash
+docker compose run --rm --service-ports dev bash -c "uv sync --all-extras --group dev && uv run asteria run --config config/api.yaml"
+```
+
+On Windows (Docker Desktop), prefer `uv run …` inside the container so scripts resolve from the
+project `.venv` volume even when a login shell resets `PATH`.
 
 ## Microphone note
 

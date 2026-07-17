@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Asteria Overlay",
+  "name": "Asteria Captions",
   "version": "0.5.0",
-  "description": "Realtime caption overlay connected to Asteria /live WebSocket",
+  "description": "Popup captions connected to Asteria /live WebSocket",
   "action": {
-    "default_title": "Asteria Overlay",
+    "default_title": "Asteria Captions",
     "default_popup": "popup.html"
   },
   "permissions": ["storage"],

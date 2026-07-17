@@ -1,3 +1,5 @@
+# CPU-first defaults for batch file → captions.
+# Prefer 16 kHz mono WAV. First run downloads the Whisper model.
 stt:
   provider: faster-whisper
   model: tiny
@@ -21,7 +23,8 @@ highlight:
 input:
   type: file
   path: tests/fixtures/sample.wav
-  chunk_ms: 1000
+  # Longer chunks work better with Whisper on CPU; short clips skip auto-VAD.
+  chunk_ms: 3000
 
 outputs:
   - type: console
@@ -33,6 +36,6 @@ api:
   port: 8000
 
 text:
+  # Heuristic capitalize + trailing "." — not a punctuation model.
   punctuation: false
   timestamps: true
-  json_output: false

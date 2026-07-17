@@ -8,6 +8,7 @@ from asteria.core.bus import EventBus
 from asteria.core.events import AudioCaptured, Transcribed
 
 logger = logging.getLogger(__name__)
+_WHISPER_RATE = 16_000
 
 
 class FasterWhisperProvider:
@@ -23,12 +24,14 @@ class FasterWhisperProvider:
         device: str = "cpu",
         compute_type: str = "int8",
         language: str | None = "en",
+        vad_filter: bool = False,
     ) -> None:
         self.bus = bus
         self.model_size = model
         self.device = device
         self.compute_type = compute_type
         self.language = language
+        self.vad_filter = vad_filter
         self._model: Any = None
         self._started = False
         self._offset_ms = 0
@@ -62,14 +65,28 @@ class FasterWhisperProvider:
     def _transcribe_sync(self, audio: AudioCaptured) -> list[Transcribed]:
         import numpy as np
 
-        pcm = np.frombuffer(audio.pcm_s16le, dtype=np.int16).astype(np.float32) / 32768.0
+        from asteria.audio import estimate_duration_ms, resample_s16_mono
+
+        pcm_i16 = np.frombuffer(audio.pcm_s16le, dtype=np.int16)
         if audio.channels > 1:
-            pcm = pcm.reshape(-1, audio.channels).mean(axis=1)
+            pcm_i16 = pcm_i16.reshape(-1, audio.channels).mean(axis=1).astype(np.int16)
+
+        sample_rate = audio.sample_rate
+        if sample_rate != _WHISPER_RATE:
+            logger.info(
+                "Resampling audio from %s Hz to %s Hz for Whisper",
+                sample_rate,
+                _WHISPER_RATE,
+            )
+            pcm_i16 = resample_s16_mono(pcm_i16, sample_rate, _WHISPER_RATE)
+            sample_rate = _WHISPER_RATE
+
+        pcm = pcm_i16.astype(np.float32) / 32768.0
 
         segments, _info = self._model.transcribe(
             pcm,
             language=self.language,
-            vad_filter=True,
+            vad_filter=self.vad_filter,
         )
         results: list[Transcribed] = []
         base = self._offset_ms
@@ -89,13 +106,19 @@ class FasterWhisperProvider:
                     provider=self.name,
                 )
             )
-        from asteria.audio import estimate_duration_ms
-
         self._offset_ms += estimate_duration_ms(
-            audio.pcm_s16le, audio.sample_rate, audio.channels
+            pcm_i16.tobytes(), sample_rate, channels=1
         )
         return results
 
     async def _on_audio(self, event: AudioCaptured) -> None:
-        for result in await self.transcribe(event):
+        results = await self.transcribe(event)
+        if not results:
+            logger.info(
+                "No transcript for %.1fs chunk from %s (silence or unclear speech)",
+                len(event.pcm_s16le) / (2 * max(event.sample_rate, 1) * max(event.channels, 1)),
+                event.source,
+            )
+            return
+        for result in results:
             await self.bus.publish(result)

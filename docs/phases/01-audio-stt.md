@@ -8,9 +8,13 @@
 ## Goals
 
 - File + Microphone input plugins
-- Faster-Whisper STT provider (+ `mock` for CI)
+- Faster-Whisper STT provider on **CPU** (`tiny` / `int8`) (+ `mock` for CI)
 - Console output plugin
 - `asteria run --config …`
+
+Microphone needs `uv sync --extra mic` on the host; prefer file input in Docker.
+When `input.device` is `ask` (or omitted), the CLI lists host input devices and
+asks which one to use before capture starts.
 
 ## Verify
 

@@ -1,6 +1,6 @@
 [project]
 name = "asteria"
-version = "0.0.1"
+version = "0.5.0"
 description = "AI Audio Middleware — realtime audio in, plugin-driven AI outputs"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -16,6 +16,9 @@ dependencies = [
 stt = [
     "faster-whisper>=1.0",
 ]
+mic = [
+    "sounddevice>=0.4",
+]
 api = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.27",
@@ -25,7 +28,7 @@ llm = [
     "httpx>=0.27",
 ]
 all = [
-    "asteria[stt,api,llm]",
+    "asteria[stt,mic,api,llm]",
 ]
 dev = [
     "pytest>=8.0",

@@ -39,6 +39,7 @@ def _register_stt(engine: EngineRuntime, config: AsteriaConfig) -> None:
                 device=config.stt.device,
                 compute_type=config.stt.compute_type,
                 language=config.stt.language,
+                vad_filter=config.stt.vad_filter,
             )
         )
         return
@@ -61,7 +62,7 @@ def _register_outputs(engine: EngineRuntime, config: AsteriaConfig) -> None:
             )
         elif out.type == "obs":
             engine.register_output(
-                OBSOutputPlugin(engine.bus, url=out.url or "ws://127.0.0.1:4455")
+                OBSOutputPlugin(engine.bus, path=out.path or "output/obs_text.txt")
             )
         else:
             raise ValueError(f"Unknown output type: {out.type}")
@@ -108,12 +109,15 @@ def _register_input(engine: EngineRuntime, config: AsteriaConfig) -> None:
 
         if not config.input.path:
             raise ValueError("input.path is required for file input")
+        # When the API is up, keep the process alive after EOF so /live clients
+        # can stay connected (Ctrl+C to stop). Batch runs still auto-finish.
+        on_complete = None if config.api.enabled else engine.mark_finished
         engine.register_input(
             FileInputPlugin(
                 engine.bus,
                 path=config.input.path,
                 chunk_ms=config.input.chunk_ms,
-                on_complete=engine.mark_finished,
+                on_complete=on_complete,
             )
         )
         return
@@ -121,11 +125,15 @@ def _register_input(engine: EngineRuntime, config: AsteriaConfig) -> None:
     if config.input.type == "microphone":
         from asteria.plugins.input.microphone import MicrophoneInputPlugin
 
+        # Normal mic runs until Ctrl+C; fatal capture errors finish batch-style runs.
+        on_complete = None if config.api.enabled else engine.mark_finished
         engine.register_input(
             MicrophoneInputPlugin(
                 engine.bus,
                 device=config.input.device,
                 chunk_ms=config.input.chunk_ms,
+                host_api=config.input.host_api,
+                on_complete=on_complete,
             )
         )
         return
