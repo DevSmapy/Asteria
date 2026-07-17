@@ -1,0 +1,46 @@
+# Host-only live demo: microphone → CPU Whisper → console + OBS file + /live.
+# Requires: uv sync --extra stt --extra mic --extra api
+# Docker cannot easily access the host mic — run on the host instead.
+stt:
+  provider: faster-whisper
+  model: tiny
+  device: cpu
+  # null = auto-detect (better for mixed EN/KO speech)
+  language: ko
+  compute_type: int8
+  # Must stay false for live mic chunks; VAD often deletes the whole 2s buffer.
+  vad_filter: false
+
+input:
+  type: microphone
+  chunk_ms: 2000
+  # ask = list devices and pick one in the terminal.
+  device: ask
+  # mme = shorter list (recommended). DirectSound/WASAPI also work; use "all" to see them.
+  # WDM-KS is always hidden (some mics fail to open there, e.g. fifine pa#111).
+  host_api: mme
+
+outputs:
+  - type: console
+    enabled: true
+  - type: obs
+    enabled: true
+    path: output/obs_text.txt
+
+api:
+  enabled: true
+  host: 0.0.0.0
+  port: 8000
+
+text:
+  punctuation: true
+  timestamps: true
+
+translation:
+  enabled: false
+
+summary:
+  enabled: false
+
+highlight:
+  enabled: false
