@@ -235,8 +235,106 @@ def test_resolve_rejects_wdm_ks(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_resample_s16_mono_changes_length() -> None:
-    from asteria.plugins.input.devices import resample_s16_mono
+    from asteria.audio import resample_s16_mono
 
     src = np.zeros(44100, dtype=np.int16)
     dst = resample_s16_mono(src, 44100, 16000)
     assert abs(len(dst) - 16000) <= 1
+
+
+def test_probe_openable_sample_rate_uses_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    from asteria.plugins.input import devices as devices_mod
+
+    class FakeSD:
+        @staticmethod
+        def rec(frames, samplerate=44100, channels=1, dtype="int16", device=None):
+            if samplerate == 44100:
+                raise OSError("native rate fails")
+            return np.zeros((frames, channels), dtype=np.int16)
+
+        @staticmethod
+        def wait() -> None:
+            return None
+
+    monkeypatch.setitem(sys.modules, "sounddevice", FakeSD)
+    assert devices_mod.probe_openable_sample_rate(0, 44100) == 48_000
+
+
+@pytest.mark.asyncio
+async def test_microphone_fatal_failure_invokes_on_complete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    completed = asyncio.Event()
+    capture_calls = 0
+
+    class FakeSD:
+        @staticmethod
+        def query_devices(device=None):
+            info = {
+                "name": "Fake Mic",
+                "max_input_channels": 1,
+                "default_samplerate": 16_000,
+                "hostapi": 0,
+            }
+            if device is None:
+                return [info]
+            return info
+
+        @staticmethod
+        def query_hostapis(index=0):
+            return {"name": "MME"}
+
+        @staticmethod
+        def rec(frames, samplerate=16000, channels=1, dtype="int16", device=None):
+            nonlocal capture_calls
+            # Short probe opens during resolve_capture_settings must succeed.
+            if frames <= 1024:
+                return np.zeros((frames, channels), dtype=np.int16)
+            capture_calls += 1
+            raise OSError("device unavailable")
+
+        @staticmethod
+        def wait() -> None:
+            return None
+
+    bus = EventBus()
+    monkeypatch.setitem(sys.modules, "sounddevice", FakeSD)
+
+    plugin = MicrophoneInputPlugin(
+        bus,
+        chunk_ms=100,
+        device=0,
+        on_complete=completed.set,
+    )
+    await plugin.start()
+    await asyncio.wait_for(completed.wait(), timeout=10.0)
+    assert capture_calls >= 3
+    await plugin.stop()
+
+
+def test_faster_whisper_resamples_non_16khz(monkeypatch: pytest.MonkeyPatch) -> None:
+    from asteria.core.events import AudioCaptured
+    from asteria.stt.faster_whisper import FasterWhisperProvider
+
+    seen: dict[str, object] = {}
+
+    class FakeSegment:
+        text = "hello"
+        start = 0.0
+        end = 1.0
+
+    class FakeModel:
+        def transcribe(self, pcm, *, language, vad_filter):
+            seen["samples"] = len(pcm)
+            return [FakeSegment()], None
+
+    bus = EventBus()
+    provider = FasterWhisperProvider(bus)
+    provider._model = FakeModel()
+
+    pcm = np.zeros(4410, dtype=np.int16).tobytes()
+    event = AudioCaptured(pcm_s16le=pcm, sample_rate=44100, channels=1, source="test")
+    results = provider._transcribe_sync(event)
+
+    assert results[0].text == "hello"
+    assert seen["samples"] == 1600

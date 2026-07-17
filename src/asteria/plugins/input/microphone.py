@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from typing import Any
 
+from asteria.audio import resample_s16_mono
 from asteria.core.bus import EventBus
 from asteria.core.events import AudioCaptured
 from asteria.plugins.input.devices import (
     HostApiFilter,
-    resample_s16_mono,
     resolve_capture_settings,
     should_prompt_for_device,
 )
@@ -46,6 +47,7 @@ class MicrophoneInputPlugin:
         sample_rate: int = _WHISPER_RATE,
         queue_size: int = _DEFAULT_QUEUE_SIZE,
         host_api: HostApiFilter = "mme",
+        on_complete: Callable[[], None] | None = None,
     ) -> None:
         self.bus = bus
         self.device = device
@@ -54,6 +56,7 @@ class MicrophoneInputPlugin:
         self.sample_rate = sample_rate
         self.queue_size = max(1, queue_size)
         self.host_api = host_api
+        self.on_complete = on_complete
         self._capture_rate = sample_rate
         self._capture_channels = 1
         self._recorder: asyncio.Task[None] | None = None
@@ -144,6 +147,7 @@ class MicrophoneInputPlugin:
         )
 
         failures = 0
+        fatal = False
         while not self._stop.is_set():
             try:
                 recording: Any = await asyncio.to_thread(
@@ -169,6 +173,7 @@ class MicrophoneInputPlugin:
                 )
                 if failures >= 3:
                     logger.error("Giving up after repeated microphone open failures")
+                    fatal = True
                     break
                 await asyncio.sleep(1.0)
                 continue
@@ -182,6 +187,8 @@ class MicrophoneInputPlugin:
             await self._enqueue(mono.tobytes())
 
         await self._enqueue(None)
+        if fatal and self.on_complete:
+            self.on_complete()
 
     async def _enqueue(self, item: bytes | None) -> None:
         assert self._queue is not None

@@ -50,6 +50,19 @@ def _matches_host_api_filter(name: str, host_api: HostApiFilter) -> bool:
     return name.strip().lower() == "mme"
 
 
+_FALLBACK_SAMPLE_RATES = (48_000, 44_100, 16_000)
+
+
+def _candidate_sample_rates(native: int) -> tuple[int, ...]:
+    seen: set[int] = set()
+    ordered: list[int] = []
+    for rate in (native, *_FALLBACK_SAMPLE_RATES):
+        if rate not in seen:
+            seen.add(rate)
+            ordered.append(rate)
+    return tuple(ordered)
+
+
 def probe_input_device(
     device: int | str,
     *,
@@ -73,6 +86,19 @@ def probe_input_device(
         return False
 
 
+def probe_openable_sample_rate(
+    device: int | str,
+    native_rate: int,
+    *,
+    channels: int = 1,
+) -> int | None:
+    """Return the first openable sample rate, using the same fallback order as capture."""
+    for rate in _candidate_sample_rates(native_rate):
+        if probe_input_device(device, samplerate=rate, channels=channels):
+            return rate
+    return None
+
+
 def list_input_devices(
     *,
     openable_only: bool = True,
@@ -94,11 +120,13 @@ def list_input_devices(
         if not _matches_host_api_filter(hostapi_name, host_api):
             continue
         channels = 1
-        sample_rate = int(float(info.get("default_samplerate", 44_100)))
-        if openable_only and not probe_input_device(
-            index, samplerate=sample_rate, channels=channels
-        ):
-            continue
+        native = int(float(info.get("default_samplerate", 44_100)))
+        if openable_only:
+            sample_rate = probe_openable_sample_rate(index, native, channels=channels)
+            if sample_rate is None:
+                continue
+        else:
+            sample_rate = native
         result.append(
             AudioInputDevice(
                 index=index,
@@ -155,9 +183,9 @@ def resolve_capture_settings(device: int | str) -> tuple[int | str, int, int]:
         )
     channels = 1
     native = int(float(info.get("default_samplerate", 44_100)))
-    for rate in (native, 48_000, 44_100, 16_000):
-        if probe_input_device(device, samplerate=rate, channels=channels):
-            return device, rate, channels
+    rate = probe_openable_sample_rate(device, native, channels=channels)
+    if rate is not None:
+        return device, rate, channels
     raise RuntimeError(
         f"Cannot open input device {device!r}. "
         "Choose another menu entry — prefer MME for physical mics."
@@ -257,14 +285,7 @@ def should_prompt_for_device(device: int | str | None) -> bool:
 
 
 def resample_s16_mono(pcm: Any, src_rate: int, dst_rate: int = 16_000) -> Any:
-    """Linear-resample int16 mono PCM to dst_rate (numpy array in, array out)."""
-    import numpy as np
+    """Backward-compatible alias; prefer ``asteria.audio.resample_s16_mono``."""
+    from asteria.audio.resample import resample_s16_mono as _resample
 
-    if src_rate == dst_rate or pcm.size == 0:
-        return pcm.astype(np.int16, copy=False)
-    duration = pcm.shape[0] / float(src_rate)
-    target_len = max(1, int(round(duration * dst_rate)))
-    x_old = np.linspace(0.0, 1.0, num=pcm.shape[0], endpoint=False)
-    x_new = np.linspace(0.0, 1.0, num=target_len, endpoint=False)
-    resampled = np.interp(x_new, x_old, pcm.astype(np.float32))
-    return np.clip(resampled, -32768, 32767).astype(np.int16)
+    return _resample(pcm, src_rate, dst_rate)

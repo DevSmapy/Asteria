@@ -125,13 +125,15 @@ def _register_input(engine: EngineRuntime, config: AsteriaConfig) -> None:
     if config.input.type == "microphone":
         from asteria.plugins.input.microphone import MicrophoneInputPlugin
 
-        # Microphone never marks finished — runs until KeyboardInterrupt.
+        # Normal mic runs until Ctrl+C; fatal capture errors finish batch-style runs.
+        on_complete = None if config.api.enabled else engine.mark_finished
         engine.register_input(
             MicrophoneInputPlugin(
                 engine.bus,
                 device=config.input.device,
                 chunk_ms=config.input.chunk_ms,
                 host_api=config.input.host_api,
+                on_complete=on_complete,
             )
         )
         return

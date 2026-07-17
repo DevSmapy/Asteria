@@ -8,6 +8,7 @@ from asteria.core.bus import EventBus
 from asteria.core.events import AudioCaptured, Transcribed
 
 logger = logging.getLogger(__name__)
+_WHISPER_RATE = 16_000
 
 
 class FasterWhisperProvider:
@@ -64,16 +65,23 @@ class FasterWhisperProvider:
     def _transcribe_sync(self, audio: AudioCaptured) -> list[Transcribed]:
         import numpy as np
 
-        if audio.sample_rate != 16_000:
-            logger.warning(
-                "Audio sample_rate=%s; Faster-Whisper expects 16 kHz. "
-                "Resample your source or quality may suffer.",
-                audio.sample_rate,
-            )
+        from asteria.audio import estimate_duration_ms, resample_s16_mono
 
-        pcm = np.frombuffer(audio.pcm_s16le, dtype=np.int16).astype(np.float32) / 32768.0
+        pcm_i16 = np.frombuffer(audio.pcm_s16le, dtype=np.int16)
         if audio.channels > 1:
-            pcm = pcm.reshape(-1, audio.channels).mean(axis=1)
+            pcm_i16 = pcm_i16.reshape(-1, audio.channels).mean(axis=1).astype(np.int16)
+
+        sample_rate = audio.sample_rate
+        if sample_rate != _WHISPER_RATE:
+            logger.info(
+                "Resampling audio from %s Hz to %s Hz for Whisper",
+                sample_rate,
+                _WHISPER_RATE,
+            )
+            pcm_i16 = resample_s16_mono(pcm_i16, sample_rate, _WHISPER_RATE)
+            sample_rate = _WHISPER_RATE
+
+        pcm = pcm_i16.astype(np.float32) / 32768.0
 
         segments, _info = self._model.transcribe(
             pcm,
@@ -98,10 +106,8 @@ class FasterWhisperProvider:
                     provider=self.name,
                 )
             )
-        from asteria.audio import estimate_duration_ms
-
         self._offset_ms += estimate_duration_ms(
-            audio.pcm_s16le, audio.sample_rate, audio.channels
+            pcm_i16.tobytes(), sample_rate, channels=1
         )
         return results
 
