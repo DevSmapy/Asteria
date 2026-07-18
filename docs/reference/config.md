@@ -10,7 +10,8 @@ YAML loaded by `asteria.config.load_config` into `AsteriaConfig` (Pydantic).
 | `input` | `file` / `microphone` / `none` |
 | `outputs` | list of `{type, enabled, path?}` — `console`, `json`, `obs` |
 | `text` | `punctuation` (heuristic), `timestamps` |
-| `translation` / `summary` / `highlight` | AI feature toggles (echo stubs in MVP) |
+| `translation` | `enabled`, `provider` (`echo` / `reverse`), `target_language` |
+| `summary` / `highlight` | AI toggles (`provider: echo` stubs) |
 | `api` | REST/WS server |
 
 Examples: [`config/default.yaml`](../../config/default.yaml), [`config/test.yaml`](../../config/test.yaml), [`config/api.yaml`](../../config/api.yaml), [`config/demo-live.yaml`](../../config/demo-live.yaml).

@@ -38,7 +38,7 @@ class APIServerPlugin:
         import uvicorn
         from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-        app = FastAPI(title="Asteria API", version="0.5.0")
+        app = FastAPI(title="Asteria API", version="0.6.0")
         plugin = self
 
         @app.get("/health")
