@@ -7,8 +7,8 @@
 
 ## Goals
 
-- `TranslationPlugin` AI plugin
-- Providers: `echo` (prefix), `reverse` (demo). Swap via YAML later (DeepL/OpenAI…)
+- `TranslationPlugin` AI plugin (wired when `translation.enabled: true`)
+- Providers: `echo` (language prefix), `reverse` (demo). Real APIs (DeepL/OpenAI) are later.
 
 ## Config
 
@@ -19,4 +19,9 @@ translation:
   target_language: ko
 ```
 
-Console prints `[translated/ko] …` when enabled.
+| Provider | Behavior |
+|----------|----------|
+| `echo` | `[{target_language}] {text}` |
+| `reverse` | Unicode-reversed text |
+
+Console prints `[translated/{lang}] …` when enabled. `Translated` events are also forwarded on WebSocket `/live` when the API is up.
